@@ -29,8 +29,8 @@ documentation = "https://documen.tician.de/starlark-pyo3/"
 preview = true
 
 [tool.ruff.lint.per-file-ignores]
-"test/test_*.py" = ["exec-builtin"]
-"doc/conf.py" = ["exec-builtin"]
+"test/test_*.py" = ["exec"]
+"doc/conf.py" = ["exec"]
 "starlark.pyi" = ["unannotated-assignment-in-stub"]
 
 [tool.ruff.lint]
