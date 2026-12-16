@@ -1,3 +1,5 @@
+**NEW MAINTAINER NEEDED**: See https://github.com/inducer/starlark-pyo3/issues/62
+
 Starlark-PyO3: Python bindings for starlark-rust
 ================================================
 
