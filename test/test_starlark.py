@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 
 import pytest
@@ -128,6 +129,28 @@ def test_call_starlark():
     sl.eval(mod, ast, glb)
     fmod = mod.freeze()
     assert fmod.call("add", 3, 4, b="b", a="a") == 7
+
+
+def test_nonfinite_floats_round_trip():
+    glb = sl.Globals.standard()
+    mod = sl.Module()
+
+    # Starlark -> Python
+    values = '[float("inf"), float("-inf"), 1.5, float("nan")]'
+    result = sl.eval(mod, sl.parse("nonfinite.star", values), glb)
+    assert isinstance(result, list)
+    assert result[:3] == [math.inf, -math.inf, 1.5]
+    assert math.isnan(result[3])
+
+    # Python -> Starlark, checked on the Starlark side
+    mod["values"] = [math.inf, -math.inf, 1.5]
+    mod["nan"] = math.nan
+    check = 'values == [float("inf"), float("-inf"), 1.5] and str(nan) == "nan"'
+    assert sl.eval(mod, sl.parse("check.star", check), glb) is True
+
+    # Whole-number floats must stay floats
+    mod["x"] = 1.0
+    assert type(mod["x"]) is float
 
 
 def test_python_bigints_preserve_exact_values_across_starlark_boundary():
