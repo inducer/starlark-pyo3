@@ -44,13 +44,14 @@ use allocative::Allocative;
 use dupe::Dupe;
 use num_bigint::BigInt;
 use pyo3::sync::MutexExt;
-use pyo3::types::{PyBool, PyDict, PyInt, PyList, PyTuple};
+use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyTuple};
 use starlark::analysis::AstModuleLint;
 use starlark::environment::GlobalsBuilder;
 use starlark::eval::Arguments;
 use starlark::starlark_simple_value;
 use starlark::values::dict::Dict;
 use starlark::values::dict::DictRef;
+use starlark::values::float::StarlarkFloat;
 use starlark::values::list::{AllocList, ListRef};
 use starlark::values::record::Record;
 use starlark::values::structs::StructRef;
@@ -215,6 +216,12 @@ fn value_to_pyobject<'v>(value: Value<'v>, context: &ConversionContext<'v>) -> P
 
     if let Some(decimal) = value.downcast_ref::<DecimalValue>() {
         return decimal_to_python(decimal);
+    }
+
+    // JSON has no representation for infinities and NaN, and the JSON path would
+    // silently turn them into None. Convert floats directly instead.
+    if let Some(float) = value.downcast_ref::<StarlarkFloat>() {
+        return Python::attach(|py| Ok(PyFloat::new(py, float.0).into_any().unbind()));
     }
 
     if let Some(dict) = DictRef::from_value(value) {
@@ -385,6 +392,11 @@ fn pyobject_to_value<'v>(
         let integer = BigInt::from_str(&integer)
             .map_err(|err| PyValueError::new_err(format!("invalid Python integer: {err}")))?;
         return Ok(heap.alloc(integer));
+    }
+
+    // Convert floats directly, since JSON cannot represent infinities and NaN.
+    if let Ok(float) = obj.cast::<PyFloat>() {
+        return Ok(heap.alloc(float.value()));
     }
 
     if let Ok(dict) = obj.cast::<PyDict>() {
