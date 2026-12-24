@@ -53,9 +53,12 @@ Values
 Decimal
 ^^^^^^^
 
-This package preserves Python :class:`~decimal.Decimal` values without precision loss.
-Decimals passed from Python stay as precise decimal values in Starlark and
-round-trip back to Python as ``Decimal`` objects.
+Python :class:`~decimal.Decimal` values are converted to
+`rust_decimal <https://docs.rs/rust_decimal/latest/rust_decimal/struct.Decimal.html>`__
+values in Starlark and back to ``Decimal`` objects in Python. Exact conversion
+requires that the value fit in a 96-bit coefficient with a scale from 0 to 28.
+Extra fractional digits can be rounded during conversion, before any arithmetic
+in Starlark.
 
 .. doctest::
 
@@ -82,12 +85,19 @@ round-trip back to Python as ``Decimal`` objects.
     >>> val = sl.eval(mod, ast, glb)
     >>> assert val == decimal.Decimal("201.25")
 
+For example, the 29th fractional digit cannot be preserved here:
+
+.. doctest::
+
+    >>> mod["fraction"] = decimal.Decimal("0.12345678901234567890123456789")
+    >>> mod["fraction"]
+    Decimal('0.1234567890123456789012345679')
+
 Implementation notes:
 
-- Starlark ``RustDecimal`` operations use `rust_decimal <rust_decimal>`__
+- Starlark ``RustDecimal`` operations use ``rust_decimal``
   semantics (28 decimal places maximum, Banker's rounding)
 - Python :class:`~decimal.Decimal` operations use Python semantics (configurable via context)
-- Conversion preserves exact values without precision loss
 - Python's ``decimal.getcontext()`` is not consulted during conversion
 - Use ``round_dp(n)`` to explicitly control decimal places before or after conversion
 
